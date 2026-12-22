@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+title: "Odisseo Signal Atlas"
+type: software
+version: 0.1.0
+authors:
+  - family-names: Flores
+    given-names: Carlos Ulisses
+    orcid: "https://orcid.org/0000-0002-6034-7765"
+    website: "https://ulissesflores.com"
+    affiliation: "Codex Hash Research Laboratory"
+    country: BR
+repository-code: "https://github.com/ulissesflores/odisseo-signal-atlas"
+url: "https://github.com/ulissesflores/odisseo-signal-atlas"
+license: MIT
+abstract: >
+  Local-first command-line engine that finds frontier GitHub repositories from public
+  social signals. It scans recent windows of the X API, extracts the GitHub repositories
+  mentioned, enriches them with GitHub metadata, ranks them against frontier-engineering
+  heuristics and exports reproducible Markdown reports.
+keywords:
+  - github discovery
+  - repository ranking
+  - multilingual search
+  - open-source intelligence
+  - research software
