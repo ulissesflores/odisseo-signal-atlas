@@ -9,7 +9,7 @@ SPDX-FileCopyrightText: 2026 Carlos Ulisses Flores (Codex Hash Ltda.)
 
 ## עקרונות
 
-- שמרו על המאגר באיכות ציבורית בכל עת.
+- שמרו על המאגר תמיד ברמה המתאימה לפרסום פומבי.
 - אל תעשו commit לסודות.
 - העדיפו commits קטנים שקל לסקור.
 - כל שינוי התנהגות חייב לכלול בדיקות (tests).
@@ -30,6 +30,6 @@ make typecheck
 - נימוק מוחשי
 - ראיות מבדיקות (tests)
 - ללא סטייה לא מתועדת בתצורה
-- ללא טקסט הפונה לציבור בלי עקביות קישורי-חזרה עם [Ulisses Flores](https://ulissesflores.com)
+- הקפידו על קישורים עקביים לאתר של [Ulisses Flores](https://ulissesflores.com) בכל הטקסטים המיועדים לציבור.
 
 ההשתתפות כפופה ל[קוד ההתנהגות](../../CODE_OF_CONDUCT.md).

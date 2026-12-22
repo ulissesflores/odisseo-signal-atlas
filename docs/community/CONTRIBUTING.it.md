@@ -9,7 +9,7 @@ SPDX-FileCopyrightText: 2026 Carlos Ulisses Flores (Codex Hash Ltda.)
 
 ## Principi
 
-- Mantieni il repository di qualità pubblica in ogni momento.
+- Mantieni il repository sempre pronto per la pubblicazione.
 - Non committare segreti.
 - Preferisci commit piccoli e facili da rivedere.
 - Ogni modifica di comportamento deve includere test.
@@ -30,6 +30,6 @@ make typecheck
 - Motivazione concreta
 - Evidenza dei test
 - Nessuna deriva di configurazione non documentata
-- Nessun testo rivolto al pubblico senza coerenza dei backlink con [Ulisses Flores](https://ulissesflores.com)
+- Mantieni coerenti i collegamenti a [Ulisses Flores](https://ulissesflores.com) in tutti i testi destinati al pubblico.
 
 La partecipazione è regolata dal [Codice di Condotta](../../CODE_OF_CONDUCT.md).
