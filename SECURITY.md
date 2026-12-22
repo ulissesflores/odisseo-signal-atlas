@@ -17,3 +17,20 @@
 - Prefer environment examples over real credentials.
 - Add tests for security-sensitive logic such as normalization, exclusion lists, and report output.
 
+
+## Reporting a vulnerability
+
+Report a vulnerability privately at
+https://github.com/ulissesflores/odisseo-signal-atlas/security/advisories/new (the "Security" tab, "Report a
+vulnerability"). Do not open a public issue for a security problem. Please include what you ran, what you expected and
+what happened.
+
+## Disclosure
+
+You can expect an acknowledgement within 14 days and a decision on whether the report is in scope within 30 days. A
+confirmed vulnerability is disclosed in a public security advisory once a fix is published, or after 90 days if no fix is
+possible, crediting the reporter unless they ask otherwise.
+
+## Supported versions
+
+Only the latest commit on the main branch is maintained; there is no tagged release yet.

@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+# Copyright 2026 Carlos Ulisses Flores (Codex Hash Ltda.)
+#
+# CodeQL: static analysis (SAST) of the code and of the GitHub Actions workflows.
+#
+# It runs on a push to main, on pull requests and on demand; there is no schedule.
+#
+# Inputs: the source files and the workflow files of the repository.
+# Outputs: code-scanning alerts in the Security tab; no file is written here.
+# Usage: run by GitHub Actions; by hand from the Actions tab (workflow_dispatch).
+# Status: infrastructure; no registration status is claimed for this file.
+#
+# Author: Carlos Ulisses Flores (Codex Hash Ltda.), ORCID 0000-0002-6034-7765.
+# Repository: https://github.com/ulissesflores/odisseo-signal-atlas
+
+name: codeql
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions: read-all
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

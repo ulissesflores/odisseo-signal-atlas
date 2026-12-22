@@ -1,0 +1,28 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "Odisseo Signal Atlas",
+  "description": "Local-first command-line engine that finds frontier GitHub repositories from public social signals. It scans recent windows of the X API, extracts the GitHub repositories mentioned, enriches them with GitHub metadata, ranks them against frontier-engineering heuristics and exports reproducible Markdown reports.",
+  "codeRepository": "https://github.com/ulissesflores/odisseo-signal-atlas",
+  "author": [
+    {
+      "@type": "Person",
+      "@id": "https://orcid.org/0000-0002-6034-7765",
+      "givenName": "Carlos Ulisses",
+      "familyName": "Flores",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "Codex Hash Research Laboratory"
+      }
+    }
+  ],
+  "license": "https://spdx.org/licenses/MIT",
+  "version": "0.1.0",
+  "keywords": [
+    "github discovery",
+    "repository ranking",
+    "multilingual search",
+    "open-source intelligence",
+    "research software"
+  ]
+}

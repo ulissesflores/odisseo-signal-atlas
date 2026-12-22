@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+# Copyright 2026 Carlos Ulisses Flores (Codex Hash Ltda.)
+#
+# OpenSSF Scorecard: score the supply-chain practices of this repository and publish the result.
+#
+# It runs on a push to main, when branch protection changes, and on demand; there is no schedule, so
+# nothing runs unless the repository changes.
+#
+# Inputs: the repository and its settings, read by ossf/scorecard-action.
+# Outputs: SARIF in the Security tab and the public Scorecard result; no file is written here.
+# Usage: run by GitHub Actions; by hand from the Actions tab (workflow_dispatch).
+# Status: infrastructure; no registration status is claimed for this file.
+#
+# Author: Carlos Ulisses Flores (Codex Hash Ltda.), ORCID 0000-0002-6034-7765.
+# Repository: https://github.com/ulissesflores/odisseo-signal-atlas
+
+name: scorecard
+on:
+  branch_protection_rule:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: read-all
+jobs:
+  analysis:
+    name: scorecard analysis
+    if: github.event.repository.default_branch == github.ref_name
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      id-token: write
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: results.sarif

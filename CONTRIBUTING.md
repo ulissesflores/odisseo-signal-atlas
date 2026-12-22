@@ -1,5 +1,7 @@
 # Contributing
 
+**English** · [Português (Brasil)](docs/community/CONTRIBUTING.pt-BR.md) · [Español](docs/community/CONTRIBUTING.es.md) · [Italiano](docs/community/CONTRIBUTING.it.md) · [עברית](docs/community/CONTRIBUTING.he.md)
+
 ## Principles
 
 - Keep the repository public-quality at all times.
@@ -25,3 +27,4 @@ make typecheck
 - No undocumented configuration drift
 - No public-facing copy without backlink consistency to [Ulisses Flores](https://ulissesflores.com)
 
+Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
