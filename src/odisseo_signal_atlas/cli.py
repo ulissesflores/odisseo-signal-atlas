@@ -67,7 +67,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Project root directory.",
     )
 
-    parser.set_defaults(command="run")
+    parser.set_defaults(
+        command="run",
+        target=None,
+        languages="",
+        project_root=Path(__file__).resolve().parents[2],
+    )
     return parser
 
 
@@ -116,6 +121,8 @@ def _run_smoke(args: argparse.Namespace) -> None:
     settings.x_max_results_per_page = min(settings.x_max_results_per_page, 10)
     settings.x_pages_per_query = min(settings.x_pages_per_query, 1)
     settings.output_file = settings.project_root / "output" / "odisseo-signal-atlas.smoke.md"
+    # A smoke run reads one page per query, so it must not mark windows as searched.
+    settings.query_history_file = settings.cache_dir / "query_history.smoke.json"
 
     pipeline = OdisseoSignalAtlasPipeline(settings)
     try:

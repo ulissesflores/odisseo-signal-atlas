@@ -4,11 +4,11 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 
-`Odisseo Signal Atlas` is a local-first discovery engine for finding frontier GitHub repositories from real social signals.
+`Odisseo Signal Atlas` searches `X` for posts that mention Claude or MCP and link to GitHub, and ranks the repositories they cite.
 
-It searches recent windows on the `X` API, extracts GitHub repositories mentioned in those conversations, enriches them with GitHub metadata, ranks them against frontier-engineering heuristics, and exports reproducible Markdown reports for curation and follow-up review.
+It runs on your machine with your own `X` API token. For each repository it reads the GitHub metadata, computes a score from a fixed list of signals, and writes a Markdown report. A high score means that more of those signals matched, not that the repository is good.
 
-The pipeline is built for long-running multilingual discovery: it tracks which recent-search windows have already been scanned, persists candidate state incrementally, survives `429` rate-limit pauses, and supports a sequential human-review workflow over the ranked cache without issuing new `X` requests.
+The search goes back 7 days at most, the limit of [`X` recent search](https://docs.x.com/x-api/posts/search-recent-posts); with no settings file it goes back 3. The tool records which time windows it has already searched, saves candidates after each query, and waits and tries again when `X` answers `429`.
 
 ## At a glance
 
@@ -28,18 +28,16 @@ The pipeline is built for long-running multilingual discovery: it tracks which r
 
 ## What it does
 
-- Builds multilingual search queries across engineering and OSS topics
+- Builds queries in 14 languages; every query requires a Claude or MCP term, a GitHub link and a topic word such as "memory" or "voice"
 - Scans recent `X` windows while avoiding already searched slices via `cache/query_history.json`
 - Normalizes GitHub links into canonical repository slugs
 - Enriches repositories with GitHub metadata and heuristic scoring
-- Writes a public-quality Markdown report for every run
+- Writes a Markdown report for every run
 - Persists candidate and inspection state so long executions can resume
 
 ## Why this repository exists
 
-Most discovery workflows for frontier tooling are either ad hoc social browsing or brittle one-shot scripts. Odisseo Signal Atlas is meant to be the middle ground: a repeatable local workflow that can keep backfilling recent signal windows, produce traceable reports, and turn raw social chatter into a ranked repository shortlist.
-
-It is intentionally structured like a maintained software product rather than a throwaway notebook. Source code, tests, ADRs, CI, security guidance, and release metadata all live here because the repository is part of the deliverable.
+People share Claude and MCP repositories in `X` posts, and the links are easy to lose. This tool collects them from recent posts and puts them in one ranked list for a person to review.
 
 ## Quick start
 
@@ -49,24 +47,20 @@ cp .env.local.example .env.local
 make install-dev
 ```
 
-Populate secrets locally:
+Put the tokens in `.env.local`, which git ignores:
 
 - `ODISSEO_X_BEARER_TOKEN`
 - `ODISSEO_GITHUB_TOKEN` for sustained enrichment runs
 
-Run a constrained smoke pass first:
+Both commands below make real `X` requests with your token. Start with the small one:
 
 ```bash
-ODISSEO_X_BEARER_TOKEN="..." \
-ODISSEO_GITHUB_TOKEN="$(gh auth token)" \
 .venv/bin/python scripts/run_hunt.py smoke --target 10 --languages en,pt,es
 ```
 
-Then run a larger multilingual discovery:
+Then run the search in all 14 languages:
 
 ```bash
-ODISSEO_X_BEARER_TOKEN="..." \
-ODISSEO_GITHUB_TOKEN="$(gh auth token)" \
 .venv/bin/python scripts/run_hunt.py run \
   --target 500 \
   --languages en,pt,es,it,ru,ja,zh,ko,fr,de,ar,he,tr,id
@@ -84,8 +78,8 @@ Those inspection commands read the ranked cache plus GitHub metadata only. They 
 ## Pipeline
 
 1. Load layered configuration from environment files and process environment
-2. Generate multilingual recent-search queries over tooling and engineering topics
-3. Walk backward through recent windows until the target or backfill ceiling is reached
+2. Generate queries with Claude or MCP terms for each language
+3. Walk backward through recent windows until the target or the backfill limit (7 days at most) is reached
 4. Skip windows already recorded in `cache/query_history.json`
 5. Extract GitHub links from `X`, normalize repository slugs, and enrich metadata from GitHub
 6. Rank candidates and export a Markdown report
@@ -93,11 +87,39 @@ Those inspection commands read the ranked cache plus GitHub metadata only. They 
 
 ## Outputs
 
-- `output/odisseo-signal-atlas-report.md`: main discovery report for each run
+- `output/odisseo-signal-atlas-report.md`: main report for each run. `ODISSEO_OUTPUT_FILE` changes the name; `.env.local.example` sets it to `output/odisseo-signal-atlas.local.md`
+- `output/odisseo-signal-atlas.smoke.md`: report of the `smoke` command
 - `output/repo-insights/`: one Markdown analysis per manually reviewed repository
-- `cache/query_history.json`: replay-safe history of scanned search windows
+- `cache/query_history.json`: history of the search windows already scanned
 - `cache/candidates.json`: incremental repository candidate cache
 - `cache/inspection_state.json`: state for `inspect-next`
+
+The report lists the signals and the score order, but not the posts behind each repository. The score uses current GitHub data and the date of the run, so a later run can give a different order.
+
+Candidates saved by earlier runs count toward the target. A run that already has enough of them makes no `X` request; delete `cache/candidates.json` to start again. Each completed run replaces the ranking that `inspect-next` reads; repositories whose GitHub lookup failed keep their previous entry, and those deleted from GitHub leave the ranking.
+
+## What is stored on your machine
+
+- `cache/candidates.json` keeps, for each post found: its text, the author's username, its id, language, date, public counts and links
+- `cache/ranked.json` keeps the ranked repositories and the ids of the posts that cite them
+- `cache/query_history.json` keeps the queries and their time windows; the `smoke` command uses `cache/query_history.smoke.json`
+
+Git ignores the contents of `cache/` and `output/`. The tool does not delete stored posts; remove `cache/candidates.json` to clear them. Check the `X` developer terms before you keep or share post content.
+
+## How the score works
+
+| Signal | Points |
+|---|---|
+| Stars | 1 per 100 stars, 30 at most |
+| Each keyword group matched (memory, agents, protocols, voice and retrieval) | +20 |
+| Between 5 and 2,000 stars | +18 |
+| Last push within 90 days | +14 |
+| Found in searches in two or more languages | +12 |
+| Linked in three or more posts | +10 |
+| Last push more than 730 days ago | -8 |
+| More than 20,000 stars | -15 |
+
+Keywords are looked up in the repository name with its owner, the description and the GitHub topics. The report leaves out repositories on the exclusion list in `config.py` and those with a score of zero or less. The `inspect` commands do not count posts, and outside the saved ranking they do not know the search languages, so their score can be up to 22 points lower.
 
 ## Configuration
 
@@ -108,7 +130,7 @@ The project reads environment in this order:
 3. `.env.<environment>`
 4. `.env`
 
-`ODISSEO_ENV` defaults to `local`.
+`ODISSEO_ENV` defaults to `local`. Set it in the process environment: inside a file it does not choose which file is read.
 
 See:
 
@@ -133,11 +155,11 @@ Recent-search control is configured with:
 - `ODISSEO_REPO_INSIGHTS_DIR`
 - `ODISSEO_QUERY_HISTORY_RETENTION_DAYS`
 
-If a run does not find enough repositories within the first recent-search slice, the pipeline keeps moving backward in time until it reaches the configured backfill limit. Every run writes a Markdown file, including progress or failure snapshots when final enrichment has not completed yet.
+If a run does not find enough repositories within the first recent-search slice, the pipeline keeps moving backward in time until it reaches the configured backfill limit. With `X` recent search, values above 7 days are reduced to 7. Every run writes a Markdown file, including progress or failure snapshots when final enrichment has not completed yet.
 
 ## Language strategy
 
-The default language matrix mixes globally relevant developer languages with communities that are especially active on `X` for tooling, OSS, and AI engineering discourse. That is why the defaults include Japanese, Brazilian Portuguese, Hebrew, Turkish, and Indonesian alongside English-centric search terms.
+The default matrix has 14 languages: English, Portuguese, Spanish, Italian, Russian, Japanese, Chinese, Korean, French, German, Arabic, Hebrew, Turkish and Indonesian. The search terms are in `config.py`. Russian, Japanese, Chinese, Korean and Arabic use the English Claude and MCP terms, with topic words of their own. `--languages` selects a subset.
 
 ## Engineering and maintenance
 
@@ -189,6 +211,7 @@ The repository is considered acceptable only when:
 - tests pass
 - lint passes
 - typecheck passes
-- smoke run succeeds
-- generated Markdown contains canonical backlink to [Ulisses Flores](https://ulissesflores.com)
-- CI enforces the same gates
+- a smoke run succeeds (done by hand: it needs an `X` token)
+- generated Markdown links to [ulissesflores.com](https://ulissesflores.com)
+
+CI runs the tests, the lint and the type check. It does not run the smoke command.

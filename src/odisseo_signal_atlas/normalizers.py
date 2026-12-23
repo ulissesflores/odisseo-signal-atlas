@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 GITHUB_REPO_RE = re.compile(r"https?://github\.com/([\w.-]+)/([\w.-]+)", re.IGNORECASE)
 NON_REPO_ROOTS = {
+    "apps",
     "collections",
     "events",
     "features",
@@ -22,6 +23,7 @@ NON_REPO_ROOTS = {
     "settings",
     "sponsors",
     "topics",
+    "user-attachments",
     "users",
 }
 

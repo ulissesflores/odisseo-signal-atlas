@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -115,8 +115,8 @@ def test_search_passes_time_window_to_request(monkeypatch: pytest.MonkeyPatch) -
         "query",
         max_results_per_page=10,
         max_pages=1,
-        start_time=datetime(2026, 3, 18, 0, 0, tzinfo=UTC),
-        end_time=datetime(2026, 3, 18, 12, 0, tzinfo=UTC),
+        start_time=datetime.now(UTC) - timedelta(days=2),
+        end_time=datetime.now(UTC) - timedelta(days=1),
     )
 
     assert captured

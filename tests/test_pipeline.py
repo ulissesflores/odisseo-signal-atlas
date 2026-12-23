@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import cast
 
@@ -11,6 +11,9 @@ from odisseo_signal_atlas.github_client import GitHubClient
 from odisseo_signal_atlas.models import QuerySpec, RepoRecord, SearchLanguage, TweetHit
 from odisseo_signal_atlas.pipeline import OdisseoSignalAtlasPipeline
 from odisseo_signal_atlas.x_client import XClient
+
+# Windows sit two days before today: the history keeps 30 days, so fixed dates expire.
+DAY0 = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=2)
 
 
 class DummyXClient:
@@ -86,16 +89,16 @@ def test_pipeline_runs_end_to_end_with_mocks(
             topic_label="memory",
             query="memory query",
             window_label="20260318T0000Z-20260318T1200Z",
-            start_time=datetime(2026, 3, 18, 0, 0, tzinfo=UTC),
-            end_time=datetime(2026, 3, 18, 12, 0, tzinfo=UTC),
+            start_time=DAY0 + timedelta(hours=0),
+            end_time=DAY0 + timedelta(hours=12),
         ),
         QuerySpec(
             language=language,
             topic_label="agents",
             query="agents query",
             window_label="20260318T1200Z-20260319T0000Z",
-            start_time=datetime(2026, 3, 18, 12, 0, tzinfo=UTC),
-            end_time=datetime(2026, 3, 19, 0, 0, tzinfo=UTC),
+            start_time=DAY0 + timedelta(hours=12),
+            end_time=DAY0 + timedelta(hours=24),
             is_live_window=True,
         ),
     ]
@@ -161,8 +164,8 @@ def test_pipeline_skips_historical_query_windows_from_cache(
         topic_label="memory",
         query='("Claude Code") github.com lang:en',
         window_label="20260318T0000Z-20260318T1200Z",
-        start_time=datetime(2026, 3, 18, 0, 0, tzinfo=UTC),
-        end_time=datetime(2026, 3, 18, 12, 0, tzinfo=UTC),
+        start_time=DAY0 + timedelta(hours=0),
+        end_time=DAY0 + timedelta(hours=12),
         is_live_window=False,
     )
     live_query = QuerySpec(
@@ -170,8 +173,8 @@ def test_pipeline_skips_historical_query_windows_from_cache(
         topic_label="memory",
         query='("Claude Code") github.com lang:en',
         window_label="20260318T1200Z-20260319T0000Z",
-        start_time=datetime(2026, 3, 18, 12, 0, tzinfo=UTC),
-        end_time=datetime(2026, 3, 19, 0, 0, tzinfo=UTC),
+        start_time=DAY0 + timedelta(hours=12),
+        end_time=DAY0 + timedelta(hours=24),
         is_live_window=True,
     )
 
@@ -209,7 +212,7 @@ def test_pipeline_skips_historical_query_windows_from_cache(
         json.dumps(
             {
                 archived_query.signature: {
-                    "executed_at": "2026-03-19T00:00:00+00:00",
+                    "executed_at": (DAY0 + timedelta(hours=24)).isoformat(),
                 }
             }
         ),
@@ -241,8 +244,8 @@ def test_pipeline_retries_after_rate_limit_and_persists_resume_state(
         topic_label="memory",
         query="memory query",
         window_label="20260318T0000Z-20260318T1200Z",
-        start_time=datetime(2026, 3, 18, 0, 0, tzinfo=UTC),
-        end_time=datetime(2026, 3, 18, 12, 0, tzinfo=UTC),
+        start_time=DAY0 + timedelta(hours=0),
+        end_time=DAY0 + timedelta(hours=12),
         is_live_window=True,
     )
 
@@ -334,8 +337,8 @@ def test_pipeline_loads_candidates_from_cache_for_resume(
         topic_label="memory",
         query="memory query",
         window_label="20260318T1200Z-20260319T0000Z",
-        start_time=datetime(2026, 3, 18, 12, 0, tzinfo=UTC),
-        end_time=datetime(2026, 3, 19, 0, 0, tzinfo=UTC),
+        start_time=DAY0 + timedelta(hours=12),
+        end_time=DAY0 + timedelta(hours=24),
         is_live_window=True,
     )
 
@@ -512,8 +515,8 @@ def test_pipeline_skips_known_recent_windows_and_continues_backwards(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     language = SearchLanguage("en", "English", ("Claude Code",), ("memory",))
-    recent_now = datetime(2026, 3, 19, 12, 0, tzinfo=UTC)
-    older_now = datetime(2026, 3, 18, 12, 0, tzinfo=UTC)
+    recent_now = DAY0 + timedelta(hours=36)
+    older_now = DAY0 + timedelta(hours=12)
 
     settings = Settings(
         app_name="Odisseo Signal Atlas",
@@ -582,7 +585,7 @@ def test_pipeline_skips_known_recent_windows_and_continues_backwards(
         json.dumps(
             {
                 recent_query.signature: {
-                    "executed_at": "2026-03-19T00:00:00+00:00",
+                    "executed_at": (DAY0 + timedelta(hours=24)).isoformat(),
                 }
             }
         ),
@@ -652,8 +655,8 @@ def test_pipeline_writes_interrupted_report_from_ranked_cache(
         topic_label="memory",
         query="memory query",
         window_label="20260318T0000Z-20260318T1200Z",
-        start_time=datetime(2026, 3, 18, 0, 0, tzinfo=UTC),
-        end_time=datetime(2026, 3, 18, 12, 0, tzinfo=UTC),
+        start_time=DAY0 + timedelta(hours=0),
+        end_time=DAY0 + timedelta(hours=12),
         is_live_window=True,
     )
 
@@ -740,3 +743,29 @@ def test_pipeline_writes_interrupted_report_from_ranked_cache(
     content = settings.output_file.read_text(encoding="utf-8")
     assert "**Run status:** interrupted" in content
     assert "acme/from-ranked-cache" in content
+
+
+def test_two_spellings_of_one_repository_are_merged_on_load(tmp_path: Path) -> None:
+    def entry(slug: str, tweet_id: str, language: str) -> dict[str, object]:
+        return {
+            "repo_url": f"https://github.com/{slug}",
+            "source_tweets": [{"tweet_id": tweet_id, "text": "t"}],
+            "source_languages": [language],
+            "matched_topics": ["memory"],
+        }
+
+    path = tmp_path / "candidates.json"
+    path.write_text(
+        json.dumps({"Acme/Atlas": entry("Acme/Atlas", "1", "en"),
+                    "acme/atlas": entry("acme/atlas", "2", "pt")}),
+        encoding="utf-8",
+    )
+    pipeline = OdisseoSignalAtlasPipeline.__new__(OdisseoSignalAtlasPipeline)
+
+    candidates = pipeline._load_candidates(path)
+
+    assert [item.repo_slug for item in candidates.values()] == ["Acme/Atlas"]
+    merged = candidates["acme/atlas"]
+    assert [tweet.tweet_id for tweet in merged.source_tweets] == ["1", "2"]
+    assert merged.source_languages == {"en", "pt"}
+    assert list(pipeline._serialize_candidates(candidates)) == ["Acme/Atlas"]

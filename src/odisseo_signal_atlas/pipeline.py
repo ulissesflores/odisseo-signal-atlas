@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import Settings, load_settings
-from .exceptions import RateLimitError
+from .exceptions import RateLimitError, RemoteAPIError
 from .exporters import write_markdown
 from .github_client import GitHubClient
 from .models import PipelineReport, QuerySpec, RepoCandidate, RepoRecord, TweetHit
@@ -37,6 +37,7 @@ class OdisseoSignalAtlasPipeline:
             min_request_interval_seconds=settings.x_min_request_interval_seconds,
         )
         self.github_client = GitHubClient(settings.github_token)
+        self.failed_lookups: set[str] = set()
 
     @classmethod
     def from_env(cls, project_root: str | Path | None = None) -> OdisseoSignalAtlasPipeline:
@@ -133,7 +134,7 @@ class OdisseoSignalAtlasPipeline:
                             tweet.expanded_urls,
                         ):
                             candidate = candidates.setdefault(
-                                repo_slug,
+                                repo_slug.casefold(),
                                 RepoCandidate(repo_url=repo_url, repo_slug=repo_slug),
                             )
                             candidate.absorb(
@@ -214,7 +215,16 @@ class OdisseoSignalAtlasPipeline:
             self.settings.cache_dir / "candidates.json",
             self._serialize_candidates(candidates),
         )
-        self._write_json(self.settings.cache_dir / "ranked.json", self._serialize_ranked(ranked))
+        ranked_path = self.settings.cache_dir / "ranked.json"
+        # A repository GitHub did not answer for keeps the entry of the previous ranking.
+        kept = [
+            entry
+            for entry in self._read_ranked_entries(ranked_path)
+            if str(entry.get("repo_slug", "")).casefold() in self.failed_lookups
+        ]
+        entries = self._serialize_ranked(ranked) + kept
+        entries.sort(key=lambda entry: float(entry.get("score", 0)), reverse=True)
+        self._write_json(ranked_path, entries)
         self._write_json(
             self.settings.cache_dir / "query_plan.json",
             self._serialize_queries(queries),
@@ -265,6 +275,7 @@ class OdisseoSignalAtlasPipeline:
     def _enrich_and_rank(self, candidates: OrderedDict[str, RepoCandidate]) -> list[RepoRecord]:
         """Enrich candidates with GitHub metadata and sort by score."""
 
+        self.failed_lookups.clear()
         ranked: list[RepoRecord] = []
         for candidate in candidates.values():
             try:
@@ -274,8 +285,12 @@ class OdisseoSignalAtlasPipeline:
                     matched_topics=sorted(candidate.matched_topics),
                     source_tweets=candidate.source_tweets,
                 )
+            except RemoteAPIError as exc:
+                LOGGER.warning("skipping repo_slug=%s reason=%s", candidate.repo_slug, exc)
+                continue
             except Exception as exc:
                 LOGGER.warning("skipping repo_slug=%s reason=%s", candidate.repo_slug, exc)
+                self.failed_lookups.add(candidate.repo_slug.casefold())
                 continue
             ranked.append(rank_repo(record, self.settings.excluded_repos))
 
@@ -305,7 +320,7 @@ class OdisseoSignalAtlasPipeline:
                 for item in value.get("source_tweets", [])
                 if isinstance(item, dict)
             ]
-            candidates[slug] = RepoCandidate(
+            loaded = RepoCandidate(
                 repo_url=repo_url,
                 repo_slug=slug,
                 source_tweets=[tweet for tweet in source_tweets if tweet is not None],
@@ -318,21 +333,32 @@ class OdisseoSignalAtlasPipeline:
                     topic for topic in value.get("matched_topics", []) if isinstance(topic, str)
                 },
             )
+            # GitHub ignores letter case in names, so two spellings are one repository.
+            kept = candidates.setdefault(slug.casefold(), loaded)
+            if kept is not loaded:
+                known = {tweet.tweet_id for tweet in kept.source_tweets}
+                kept.source_tweets.extend(
+                    tweet for tweet in loaded.source_tweets if tweet.tweet_id not in known
+                )
+                kept.source_languages |= loaded.source_languages
+                kept.matched_topics |= loaded.matched_topics
         return candidates
 
-    def _load_ranked(self, path: Path) -> list[RepoRecord]:
-        """Load the last completed ranked output for fallback report rendering."""
+    def _read_ranked_entries(self, path: Path) -> list[dict[str, Any]]:
+        """Read the raw entries of the last ranking."""
 
         if not path.exists():
             return []
         payload = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(payload, list):
             return []
+        return [item for item in payload if isinstance(item, dict)]
+
+    def _load_ranked(self, path: Path) -> list[RepoRecord]:
+        """Load the last completed ranked output for fallback report rendering."""
 
         repos: list[RepoRecord] = []
-        for item in payload:
-            if not isinstance(item, dict):
-                continue
+        for item in self._read_ranked_entries(path):
             repo_slug = item.get("repo_slug")
             repo_url = item.get("repo_url")
             if not isinstance(repo_slug, str) or not isinstance(repo_url, str):
@@ -379,7 +405,7 @@ class OdisseoSignalAtlasPipeline:
         """Serialize candidate cache data into JSON-safe structures."""
 
         return {
-            slug: {
+            candidate.repo_slug: {
                 "repo_url": candidate.repo_url,
                 "source_languages": sorted(candidate.source_languages),
                 "matched_topics": sorted(candidate.matched_topics),
@@ -387,7 +413,7 @@ class OdisseoSignalAtlasPipeline:
                     self._serialize_tweet(tweet) for tweet in candidate.source_tweets
                 ],
             }
-            for slug, candidate in candidates.items()
+            for candidate in candidates.values()
         }
 
     def _serialize_ranked(self, ranked: list[RepoRecord]) -> list[dict[str, Any]]:
@@ -537,17 +563,20 @@ class OdisseoSignalAtlasPipeline:
     ) -> list[str]:
         """Build completion notes for the final report snapshot."""
 
+        failed = (
+            [f"{len(self.failed_lookups)} GitHub lookups failed; those are not listed."]
+            if self.failed_lookups
+            else []
+        )
         if target_reached:
-            return [f"Target reached with {total_ranked} ranked repositories."]
+            return [*failed, f"Target reached with {total_ranked} ranked repositories."]
         return [
+            *failed,
             (
                 f"Target not reached. The run exported {total_ranked} repositories after "
                 f"scanning {days_scanned} days."
             ),
-            (
-                "Increase ODISSEO_X_MAX_BACKFILL_DAYS, widen query seeds, or add a second "
-                "source beyond X recent search to push toward 500."
-            ),
+            "Add seed terms or languages, or run again later.",
         ]
 
     def _write_report_snapshot(

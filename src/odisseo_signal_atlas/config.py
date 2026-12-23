@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 from .exceptions import ConfigurationError
 from .models import SearchLanguage
+from .x_client import RECENT_SEARCH_DAYS, is_recent_search
 
 DEFAULT_SITE_URL = "https://ulissesflores.com"
 DEFAULT_OUTPUT_FILE = "output/odisseo-signal-atlas-report.md"
@@ -167,6 +168,13 @@ def load_settings(
     if require_x_bearer and not x_bearer_token:
         raise ConfigurationError("ODISSEO_X_BEARER_TOKEN is required for discovery runs.")
 
+    x_search_endpoint = os.getenv("ODISSEO_X_SEARCH_ENDPOINT", DEFAULT_X_ENDPOINT)
+    x_lookback_days = int(os.getenv("ODISSEO_X_LOOKBACK_DAYS", "3"))
+    x_max_backfill_days = int(os.getenv("ODISSEO_X_MAX_BACKFILL_DAYS", str(x_lookback_days)))
+    if is_recent_search(x_search_endpoint):
+        x_lookback_days = min(x_lookback_days, RECENT_SEARCH_DAYS)
+        x_max_backfill_days = min(x_max_backfill_days, RECENT_SEARCH_DAYS)
+
     output_file = root / os.getenv("ODISSEO_OUTPUT_FILE", DEFAULT_OUTPUT_FILE)
     return Settings(
         app_name="Odisseo Signal Atlas",
@@ -182,22 +190,14 @@ def load_settings(
         site_url=os.getenv("ODISSEO_SITE_URL", DEFAULT_SITE_URL),
         x_bearer_token=x_bearer_token,
         github_token=os.getenv("ODISSEO_GITHUB_TOKEN") or None,
-        x_search_endpoint=os.getenv(
-            "ODISSEO_X_SEARCH_ENDPOINT",
-            DEFAULT_X_ENDPOINT,
-        ),
+        x_search_endpoint=x_search_endpoint,
         x_max_results_per_page=int(os.getenv("ODISSEO_X_MAX_RESULTS_PER_PAGE", "100")),
         x_pages_per_query=int(os.getenv("ODISSEO_X_PAGES_PER_QUERY", "5")),
         x_min_request_interval_seconds=float(
             os.getenv("ODISSEO_X_MIN_REQUEST_INTERVAL_SECONDS", "0.25")
         ),
-        x_lookback_days=int(os.getenv("ODISSEO_X_LOOKBACK_DAYS", "3")),
-        x_max_backfill_days=int(
-            os.getenv(
-                "ODISSEO_X_MAX_BACKFILL_DAYS",
-                os.getenv("ODISSEO_X_LOOKBACK_DAYS", "3"),
-            )
-        ),
+        x_lookback_days=x_lookback_days,
+        x_max_backfill_days=x_max_backfill_days,
         x_window_hours=int(os.getenv("ODISSEO_X_WINDOW_HOURS", "12")),
         x_refresh_live_window=_env_bool("ODISSEO_X_REFRESH_LIVE_WINDOW", default=True),
         x_rate_limit_default_wait_seconds=int(

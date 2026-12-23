@@ -98,8 +98,10 @@ def _build_windows(
     boundary = current_mark.replace(hour=boundary_hour)
     cutoff = current_mark - timedelta(days=lookback_days)
     windows: list[tuple[datetime, datetime, bool]] = []
-    if allow_live_window and boundary < current_mark:
-        windows.append((boundary, current_mark, True))
+    # The part of the day after the last boundary is live only in the newest batch;
+    # an older batch still has to search it, or those hours are lost.
+    if boundary < current_mark:
+        windows.append((boundary, current_mark, allow_live_window))
 
     end_time = boundary
     while end_time > cutoff:
