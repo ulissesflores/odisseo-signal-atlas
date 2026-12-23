@@ -227,3 +227,22 @@ def test_run_inspect_next_uses_ranked_cache_flow(
     assert inspector.closed is True
     assert "Repository: acme/next" in captured.out
     assert "Source cache: ranked" in captured.out
+
+
+def test_makefile_and_readme_commands_parse() -> None:
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "Makefile").read_text(encoding="utf-8")
+    text += (root / "README.md").read_text(encoding="utf-8").replace("\\\n", " ")
+    calls = [line.split("scripts/run_hunt.py", 1)[1] for line in text.splitlines()
+             if "scripts/run_hunt.py" in line]
+
+    parsed = [cli._build_parser().parse_args(call.split()).command for call in calls]
+
+    assert parsed == ["smoke", "run", "smoke", "run", "inspect-next", "inspect"]
+
+
+def test_no_command_means_a_full_run() -> None:
+    args = cli._build_parser().parse_args([])
+
+    assert (args.command, args.target, args.languages) == ("run", None, "")
+    assert args.project_root == Path(__file__).resolve().parents[1]

@@ -13,6 +13,8 @@ All notable changes to `Odisseo Signal Atlas` will be documented in this file.
 ### Changed
 
 - Reports list the signals measured for each repository instead of a fixed sentence of praise. A `cache/ranked.json` from an earlier version keeps the old sentence until a run completes
+- Reports say they were generated with the tool, not by a named person
+- `make smoke`, `make run` and the launcher without a command work again
 - With X recent search, look-back and backfill are limited to 7 days, the limit of that endpoint
 - Repository names that differ only in letter case count as one repository, also in the exclusion list
 - "orchestration" and "orchestrator" now count as agent keywords, which raises some scores

@@ -22,10 +22,10 @@ typecheck:
 	.venv/bin/mypy src
 
 smoke:
-	ODISSEO_X_MAX_RESULTS_PER_PAGE=10 ODISSEO_X_PAGES_PER_QUERY=1 .venv/bin/python scripts/run_hunt.py --target 10 --languages en,pt,es
+	ODISSEO_X_MAX_RESULTS_PER_PAGE=10 ODISSEO_X_PAGES_PER_QUERY=1 .venv/bin/python scripts/run_hunt.py smoke --target 10 --languages en,pt,es
 
 run:
-	.venv/bin/python scripts/run_hunt.py --target 500
+	.venv/bin/python scripts/run_hunt.py run --target 500
 
 clean:
 	find . -name "__pycache__" -type d -prune -exec rm -rf {} +

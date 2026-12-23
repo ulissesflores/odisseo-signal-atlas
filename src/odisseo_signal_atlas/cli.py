@@ -67,7 +67,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Project root directory.",
     )
 
-    parser.set_defaults(command="run")
+    parser.set_defaults(
+        command="run",
+        target=None,
+        languages="",
+        project_root=Path(__file__).resolve().parents[2],
+    )
     return parser
 
 

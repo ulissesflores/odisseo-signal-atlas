@@ -59,3 +59,12 @@ def test_exclusion_ignores_letter_case() -> None:
     repo = _record("composiohq/Awesome-Claude-Skills", stars=10, description="")
 
     assert rank_repo(repo, DEFAULT_EXCLUDED_REPOS).score < 0
+
+
+def test_the_report_names_the_tool_and_not_a_person_as_its_generator(tmp_path: Path) -> None:
+    text = write_markdown(tmp_path / "r.md", [], "https://ulissesflores.com").read_text(
+        encoding="utf-8"
+    )
+
+    assert "Generated with [Odisseo Signal Atlas](https://ulissesflores.com)." in text
+    assert "Ulisses Flores" not in text

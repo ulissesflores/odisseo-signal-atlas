@@ -34,7 +34,6 @@ def test_write_markdown_contains_canonical_site_link(tmp_path: Path) -> None:
     output = write_markdown(tmp_path / "report.md", [repo], "https://ulissesflores.com")
     content = output.read_text(encoding="utf-8")
 
-    assert "Ulisses Flores" in content
     assert "https://ulissesflores.com" in content
     assert "Full GitHub link" in content
 

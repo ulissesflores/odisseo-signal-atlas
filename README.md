@@ -216,6 +216,6 @@ The repository is considered acceptable only when:
 - lint passes
 - typecheck passes
 - a smoke run succeeds (done by hand: it needs an `X` token)
-- generated Markdown contains canonical backlink to [Ulisses Flores](https://ulissesflores.com)
+- generated Markdown links to [ulissesflores.com](https://ulissesflores.com)
 
 CI runs the tests, the lint and the type check. It does not run the smoke command.
