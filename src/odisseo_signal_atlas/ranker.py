@@ -51,7 +51,7 @@ def rank_repo(record: RepoRecord, excluded_repos: set[str]) -> RepoRecord:
             score += 20
             buckets.append(bucket.replace("_", " "))
     if buckets:
-        signals.append(f"keywords: {', '.join(buckets)}")
+        signals.append(f"keywords in the repository or search topics: {', '.join(buckets)}")
 
     if 5 <= record.stars <= 2000:
         score += 18
