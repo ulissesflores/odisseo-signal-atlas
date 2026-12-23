@@ -2,14 +2,27 @@
 
 from __future__ import annotations
 
+import logging
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from .exceptions import RateLimitError, RemoteAPIError
 from .models import TweetHit
+
+LOGGER = logging.getLogger(__name__)
+
+# https://docs.x.com/x-api/posts/search-recent-posts: posts from the last 7 days.
+RECENT_SEARCH_DAYS = 7
+_WINDOW_MARGIN = timedelta(minutes=1)
+
+
+def is_recent_search(endpoint: str) -> bool:
+    """Tell whether the endpoint is X recent search, which has the 7-day limit."""
+
+    return endpoint.rstrip("/").endswith("/search/recent")
 
 
 class XClient:
@@ -64,6 +77,14 @@ class XClient:
         end_time: datetime | None = None,
     ) -> list[TweetHit]:
         """Search X and normalize returned tweets into ``TweetHit`` objects."""
+
+        if is_recent_search(self.endpoint):
+            oldest = datetime.now(UTC) - timedelta(days=RECENT_SEARCH_DAYS) + _WINDOW_MARGIN
+            if end_time and end_time <= oldest:
+                LOGGER.warning("window older than recent search covers; not requested")
+                return []
+            if start_time and start_time < oldest:
+                start_time = oldest
 
         collected: list[TweetHit] = []
         next_token: str | None = None

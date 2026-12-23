@@ -12,6 +12,11 @@ All notable changes to `Odisseo Signal Atlas` will be documented in this file.
 
 ### Changed
 
+- Reports list the signals measured for each repository instead of a fixed sentence of praise. A `cache/ranked.json` from an earlier version keeps the old sentence until a run completes
+- With X recent search, look-back and backfill are limited to 7 days, the limit of that endpoint
+- Repository names that differ only in letter case count as one repository, also in the exclusion list
+- "orchestration" and "orchestrator" now count as agent keywords, which raises some scores
+- Topic keywords in an inspected README match whole words, so "storage" no longer counts as "rag"
 - Configuration loading now supports inspection-only commands without requiring an X bearer token
 - Environment examples now document inspection state and repo-insight output paths
 

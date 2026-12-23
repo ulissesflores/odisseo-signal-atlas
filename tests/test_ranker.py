@@ -32,12 +32,12 @@ def _repo(slug: str = "acme/memory-rag") -> RepoRecord:
     )
 
 
-def test_rank_repo_scores_hidden_gem_and_polyglot_signals() -> None:
+def test_rank_repo_scores_star_range_and_language_signals() -> None:
     ranked = rank_repo(_repo(), excluded_repos=set())
 
     assert ranked.score > 0
-    assert "hidden gem" in ranked.rationale
-    assert "polyglot" in ranked.rationale
+    assert "between 5 and 2,000 stars" in ranked.rationale
+    assert "two or more languages" in ranked.rationale
 
 
 def test_rank_repo_excludes_blacklisted_repository() -> None:

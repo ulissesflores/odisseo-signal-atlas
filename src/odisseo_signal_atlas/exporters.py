@@ -35,7 +35,7 @@ def write_markdown(
         "",
         (
             "Format: GitHub link, stars, primary language, short description, "
-            "and a strict disruption rationale."
+            "and the signals measured for the score."
         ),
         "",
     ]
@@ -71,7 +71,7 @@ def write_markdown(
                 f"2. **Approximate stars:** {stars}",
                 f"3. **Primary repository language:** {language}",
                 f"4. **Short description:** {description}",
-                f"5. **Why it is disruptive / frontier-grade:** {repo.rationale}",
+                f"5. **Signals:** {repo.rationale}",
                 "",
                 f"**Discovery languages:** {', '.join(repo.source_languages) or 'n/a'}",
                 f"**Detected topics:** {', '.join(repo.matched_topics) or 'n/a'}",

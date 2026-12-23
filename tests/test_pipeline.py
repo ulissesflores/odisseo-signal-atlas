@@ -743,3 +743,29 @@ def test_pipeline_writes_interrupted_report_from_ranked_cache(
     content = settings.output_file.read_text(encoding="utf-8")
     assert "**Run status:** interrupted" in content
     assert "acme/from-ranked-cache" in content
+
+
+def test_two_spellings_of_one_repository_are_merged_on_load(tmp_path: Path) -> None:
+    def entry(slug: str, tweet_id: str, language: str) -> dict[str, object]:
+        return {
+            "repo_url": f"https://github.com/{slug}",
+            "source_tweets": [{"tweet_id": tweet_id, "text": "t"}],
+            "source_languages": [language],
+            "matched_topics": ["memory"],
+        }
+
+    path = tmp_path / "candidates.json"
+    path.write_text(
+        json.dumps({"Acme/Atlas": entry("Acme/Atlas", "1", "en"),
+                    "acme/atlas": entry("acme/atlas", "2", "pt")}),
+        encoding="utf-8",
+    )
+    pipeline = OdisseoSignalAtlasPipeline.__new__(OdisseoSignalAtlasPipeline)
+
+    candidates = pipeline._load_candidates(path)
+
+    assert [item.repo_slug for item in candidates.values()] == ["Acme/Atlas"]
+    merged = candidates["acme/atlas"]
+    assert [tweet.tweet_id for tweet in merged.source_tweets] == ["1", "2"]
+    assert merged.source_languages == {"en", "pt"}
+    assert list(pipeline._serialize_candidates(candidates)) == ["Acme/Atlas"]

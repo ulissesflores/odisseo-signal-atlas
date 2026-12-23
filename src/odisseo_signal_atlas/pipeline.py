@@ -133,7 +133,7 @@ class OdisseoSignalAtlasPipeline:
                             tweet.expanded_urls,
                         ):
                             candidate = candidates.setdefault(
-                                repo_slug,
+                                repo_slug.casefold(),
                                 RepoCandidate(repo_url=repo_url, repo_slug=repo_slug),
                             )
                             candidate.absorb(
@@ -305,7 +305,7 @@ class OdisseoSignalAtlasPipeline:
                 for item in value.get("source_tweets", [])
                 if isinstance(item, dict)
             ]
-            candidates[slug] = RepoCandidate(
+            loaded = RepoCandidate(
                 repo_url=repo_url,
                 repo_slug=slug,
                 source_tweets=[tweet for tweet in source_tweets if tweet is not None],
@@ -318,6 +318,15 @@ class OdisseoSignalAtlasPipeline:
                     topic for topic in value.get("matched_topics", []) if isinstance(topic, str)
                 },
             )
+            # GitHub ignores letter case in names, so two spellings are one repository.
+            kept = candidates.setdefault(slug.casefold(), loaded)
+            if kept is not loaded:
+                known = {tweet.tweet_id for tweet in kept.source_tweets}
+                kept.source_tweets.extend(
+                    tweet for tweet in loaded.source_tweets if tweet.tweet_id not in known
+                )
+                kept.source_languages |= loaded.source_languages
+                kept.matched_topics |= loaded.matched_topics
         return candidates
 
     def _load_ranked(self, path: Path) -> list[RepoRecord]:
@@ -379,7 +388,7 @@ class OdisseoSignalAtlasPipeline:
         """Serialize candidate cache data into JSON-safe structures."""
 
         return {
-            slug: {
+            candidate.repo_slug: {
                 "repo_url": candidate.repo_url,
                 "source_languages": sorted(candidate.source_languages),
                 "matched_topics": sorted(candidate.matched_topics),
@@ -387,7 +396,7 @@ class OdisseoSignalAtlasPipeline:
                     self._serialize_tweet(tweet) for tweet in candidate.source_tweets
                 ],
             }
-            for slug, candidate in candidates.items()
+            for candidate in candidates.values()
         }
 
     def _serialize_ranked(self, ranked: list[RepoRecord]) -> list[dict[str, Any]]:
@@ -545,8 +554,8 @@ class OdisseoSignalAtlasPipeline:
                 f"scanning {days_scanned} days."
             ),
             (
-                "Increase ODISSEO_X_MAX_BACKFILL_DAYS, widen query seeds, or add a second "
-                "source beyond X recent search to push toward 500."
+                "X recent search covers the last 7 days. Add seed terms or languages, or "
+                "run again later."
             ),
         ]
 

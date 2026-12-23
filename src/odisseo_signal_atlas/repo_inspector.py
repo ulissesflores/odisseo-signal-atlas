@@ -13,7 +13,7 @@ from .exceptions import OdisseoError
 from .github_client import GitHubClient
 from .models import RepoInspectionReport, RepoRecord
 from .normalizers import canonicalize_repo_url, compact_text, to_iso
-from .ranker import rank_repo
+from .ranker import contains_keyword, rank_repo
 
 
 class RepoInspector:
@@ -183,7 +183,7 @@ class RepoInspector:
             f"**Stars:** {record.stars}",
             f"**Primary language:** {record.primary_language or 'unknown'}",
             f"**Current heuristic score:** {record.score:.1f}",
-            f"**Current rationale:** {record.rationale}",
+            f"**Signals:** {record.rationale}",
             "",
             "## Repository Signals",
             "",
@@ -224,8 +224,8 @@ class RepoInspector:
                     "locally before promoting it."
                 ),
                 (
-                    "- If the repo still looks strong after hands-on validation, keep "
-                    "it in the inspection queue and move to the next link."
+                    "- Run `inspect-next` for the next repository in the ranked "
+                    "cache."
                 ),
             ]
         )
@@ -275,7 +275,7 @@ def _license_name(payload: dict[str, Any]) -> str:
 
 
 def _detect_readme_flags(readme: str) -> set[str]:
-    """Detect frontier keywords from the repository README."""
+    """Detect topic keywords in the repository README."""
 
     lowered = readme.lower()
     flags: set[str] = set()
@@ -286,7 +286,7 @@ def _detect_readme_flags(readme: str) -> set[str]:
         "voice_rag": ("voice", "speech", "audio", "rag", "retrieval"),
     }
     for label, keywords in keyword_map.items():
-        if any(keyword in lowered for keyword in keywords):
+        if any(contains_keyword(lowered, keyword) for keyword in keywords):
             flags.add(label)
     return flags
 
@@ -300,31 +300,25 @@ def _build_investigation_notes(
 
     notes: list[str] = []
     if 5 <= record.stars <= 2000:
-        notes.append(
-            "This still looks like an early-stage or underexposed repository worth "
-            "manual review."
-        )
+        notes.append("The repository has between 5 and 2,000 stars.")
     if len(record.source_languages) >= 2:
         notes.append(
-            "The repo was rediscovered across multiple languages, which is a "
-            "stronger signal than a single-language mention."
+            "The repository was found in searches in two or more languages."
         )
     if record.matched_topics:
         notes.append(
-            f"It already matched the discovery themes: {', '.join(record.matched_topics)}."
+            f"Search topics that returned it: {', '.join(record.matched_topics)}."
         )
     if readme_flags:
         notes.append(
-            f"The README reinforces the same themes: {', '.join(sorted(readme_flags))}."
+            f"Topic keywords found in the README: {', '.join(sorted(readme_flags))}."
         )
     if payload.get("archived"):
         notes.append(
-            "The repository is archived, so treat it as inspiration rather than an "
-            "actively maintained dependency."
+            "The repository is archived."
         )
     if not notes:
         notes.append(
-            "The repository metadata is valid, but the frontier signal is weaker and "
-            "needs manual verification."
+            "No signal matched; the repository needs manual review."
         )
     return notes
