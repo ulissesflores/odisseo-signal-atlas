@@ -115,11 +115,13 @@ class RepoInspector:
         if not isinstance(payload, list):
             return OrderedDict()
         ranked: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        seen: set[str] = set()
         for item in payload:
             if not isinstance(item, dict):
                 continue
             repo_slug = item.get("repo_slug")
-            if isinstance(repo_slug, str):
+            if isinstance(repo_slug, str) and repo_slug.casefold() not in seen:
+                seen.add(repo_slug.casefold())
                 ranked[repo_slug] = item
         return ranked
 

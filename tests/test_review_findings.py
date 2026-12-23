@@ -6,6 +6,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
 from odisseo_signal_atlas import cli
@@ -87,19 +88,42 @@ def test_smoke_does_not_mark_windows_as_searched_for_a_full_run(
     assert not full_history.exists()
 
 
-def test_github_failures_are_reported_and_keep_the_previous_ranking(settings: Settings) -> None:
-    def refuse(owner: str, repo: str) -> dict:
-        raise RemoteAPIError("403")
+def test_a_failed_lookup_keeps_its_previous_entry_and_a_deleted_repository_does_not(
+    settings: Settings,
+) -> None:
+    def fetch(owner: str, repo: str) -> dict[str, Any]:
+        if repo == "refused":
+            raise httpx.ConnectError("no answer")
+        if repo == "deleted":
+            raise RemoteAPIError("GitHub repository not found")
+        return _payload(f"{owner}/{repo}")
 
     settings.cache_dir.mkdir(parents=True)
     ranked = settings.cache_dir / "ranked.json"
-    ranked.write_text('[{"repo_slug": "acme/kept"}]', encoding="utf-8")
-    pipeline = _pipeline(settings, ["https://github.com/acme/new"], [])
-    pipeline.github_client.fetch_repo = refuse
+    previous = [{"repo_slug": "Acme/Refused", "score": 90}, {"repo_slug": "acme/deleted"}]
+    ranked.write_text(json.dumps(previous), encoding="utf-8")
+    urls = [f"https://github.com/acme/{name}" for name in ("refused", "deleted", "fine")]
+    pipeline = _pipeline(settings, urls, [])
+    pipeline.github_client.fetch_repo = fetch
     pipeline.run(target_repos=5)
 
-    assert json.loads(ranked.read_text(encoding="utf-8")) == [{"repo_slug": "acme/kept"}]
+    entries = json.loads(ranked.read_text(encoding="utf-8"))
+    assert [entry["repo_slug"] for entry in entries] == ["Acme/Refused", "acme/fine"]
     assert "1 GitHub lookups failed" in settings.output_file.read_text(encoding="utf-8")
+
+
+def test_inspect_next_advances_over_two_spellings_in_an_old_cache(settings: Settings) -> None:
+    settings.cache_dir.mkdir(parents=True)
+    slugs = ["Acme/Tool", "acme/tool", "acme/other"]
+    (settings.cache_dir / "ranked.json").write_text(
+        json.dumps([{"repo_slug": slug} for slug in slugs]), encoding="utf-8"
+    )
+    inspector = RepoInspector(settings)
+    inspector.github_client.fetch_repo = lambda owner, repo: _payload(f"{owner}/{repo}")
+    inspector.github_client.fetch_readme = lambda owner, repo: None
+    inspector.github_client.fetch_languages = lambda owner, repo: {}
+
+    assert [inspector.inspect_next().repo_slug for _ in range(2)] == ["Acme/Tool", "acme/other"]
 
 
 def test_inspection_ignores_letter_case(settings: Settings) -> None:

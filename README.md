@@ -96,7 +96,7 @@ Those inspection commands read the ranked cache plus GitHub metadata only. They 
 
 The report lists the signals and the score order, but not the posts behind each repository. The score uses current GitHub data and the date of the run, so a later run can give a different order.
 
-Candidates saved by earlier runs count toward the target. A run that already has enough of them makes no `X` request; delete `cache/candidates.json` to start again. Each completed run replaces the ranking that `inspect-next` reads.
+Candidates saved by earlier runs count toward the target. A run that already has enough of them makes no `X` request; delete `cache/candidates.json` to start again. Each completed run replaces the ranking that `inspect-next` reads; repositories whose GitHub lookup failed keep their previous entry, and those deleted from GitHub leave the ranking.
 
 ## What is stored on your machine
 
@@ -119,7 +119,7 @@ Git ignores the contents of `cache/` and `output/`. The tool does not delete sto
 | Last push more than 730 days ago | -8 |
 | More than 20,000 stars | -15 |
 
-Keywords are looked up in the repository name with its owner, the description and the GitHub topics. The report leaves out repositories on the exclusion list in `config.py` and those with a score of zero or less. The `inspect` commands do not count posts, so their score can be 10 points lower.
+Keywords are looked up in the repository name with its owner, the description and the GitHub topics. The report leaves out repositories on the exclusion list in `config.py` and those with a score of zero or less. The `inspect` commands do not count posts, and outside the saved ranking they do not know the search languages, so their score can be up to 22 points lower.
 
 ## Configuration
 
