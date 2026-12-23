@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "odisseo-signal-atlas"
 version = "0.1.0"
-description = "State-of-the-art multilingual GitHub repository discovery from X, GitHub, and frontier engineering signals."
+description = "Search X for posts about Claude and MCP that link to GitHub, and rank the repositories they cite."
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [
