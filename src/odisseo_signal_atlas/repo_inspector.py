@@ -39,6 +39,10 @@ class RepoInspector:
 
         repo_url, repo_slug = _resolve_repo_ref(repo_ref)
         ranked_cache = self._load_ranked_cache()
+        # GitHub ignores letter case in names; use the spelling already in the cache.
+        repo_slug = next(
+            (slug for slug in ranked_cache if slug.casefold() == repo_slug.casefold()), repo_slug
+        )
         cached_entry = ranked_cache.get(repo_slug, {})
         owner, repo = repo_slug.split("/", 1)
         payload = self.github_client.fetch_repo(owner, repo)
@@ -221,7 +225,7 @@ class RepoInspector:
                 "",
                 (
                     "- Clone the repository and validate installation or MCP wiring "
-                    "locally before promoting it."
+                    "locally before relying on it."
                 ),
                 (
                     "- Run `inspect-next` for the next repository in the ranked "

@@ -37,6 +37,7 @@ class OdisseoSignalAtlasPipeline:
             min_request_interval_seconds=settings.x_min_request_interval_seconds,
         )
         self.github_client = GitHubClient(settings.github_token)
+        self.failed_lookups = 0
 
     @classmethod
     def from_env(cls, project_root: str | Path | None = None) -> OdisseoSignalAtlasPipeline:
@@ -214,7 +215,10 @@ class OdisseoSignalAtlasPipeline:
             self.settings.cache_dir / "candidates.json",
             self._serialize_candidates(candidates),
         )
-        self._write_json(self.settings.cache_dir / "ranked.json", self._serialize_ranked(ranked))
+        if ranked or not self.failed_lookups:
+            self._write_json(
+                self.settings.cache_dir / "ranked.json", self._serialize_ranked(ranked)
+            )
         self._write_json(
             self.settings.cache_dir / "query_plan.json",
             self._serialize_queries(queries),
@@ -265,6 +269,7 @@ class OdisseoSignalAtlasPipeline:
     def _enrich_and_rank(self, candidates: OrderedDict[str, RepoCandidate]) -> list[RepoRecord]:
         """Enrich candidates with GitHub metadata and sort by score."""
 
+        self.failed_lookups = 0
         ranked: list[RepoRecord] = []
         for candidate in candidates.values():
             try:
@@ -276,6 +281,7 @@ class OdisseoSignalAtlasPipeline:
                 )
             except Exception as exc:
                 LOGGER.warning("skipping repo_slug=%s reason=%s", candidate.repo_slug, exc)
+                self.failed_lookups += 1
                 continue
             ranked.append(rank_repo(record, self.settings.excluded_repos))
 
@@ -546,17 +552,20 @@ class OdisseoSignalAtlasPipeline:
     ) -> list[str]:
         """Build completion notes for the final report snapshot."""
 
+        failed = (
+            [f"{self.failed_lookups} GitHub lookups failed; those repositories are not listed."]
+            if self.failed_lookups
+            else []
+        )
         if target_reached:
-            return [f"Target reached with {total_ranked} ranked repositories."]
+            return [*failed, f"Target reached with {total_ranked} ranked repositories."]
         return [
+            *failed,
             (
                 f"Target not reached. The run exported {total_ranked} repositories after "
                 f"scanning {days_scanned} days."
             ),
-            (
-                "X recent search covers the last 7 days. Add seed terms or languages, or "
-                "run again later."
-            ),
+            "Add seed terms or languages, or run again later.",
         ]
 
     def _write_report_snapshot(

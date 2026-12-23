@@ -61,7 +61,7 @@ def write_markdown(
         )
 
     for index, repo in enumerate(repos, start=1):
-        stars = f"~{repo.stars}" if repo.stars else "new / low stars"
+        stars = f"~{repo.stars}" if repo.stars else "0"
         language = repo.primary_language or "unknown"
         description = compact_text(repo.description or "No description.", max_length=180)
         lines.extend(

@@ -33,11 +33,15 @@ def rank_repo(record: RepoRecord, excluded_repos: set[str]) -> RepoRecord:
             record.repo_slug,
             record.description or "",
             " ".join(record.topics),
-            " ".join(record.matched_topics),
         ]
     ).lower()
 
-    if record.repo_slug.casefold() in {slug.casefold() for slug in excluded_repos}:
+    # The posted name may redirect, so the address GitHub returned is checked too.
+    names = {
+        record.repo_slug.casefold(),
+        record.html_url.casefold().removeprefix("https://github.com/"),
+    }
+    if names & {slug.casefold() for slug in excluded_repos}:
         record.score = -9999.0
         record.rationale = "Excluded: the repository is on the exclusion list."
         return record
@@ -51,7 +55,7 @@ def rank_repo(record: RepoRecord, excluded_repos: set[str]) -> RepoRecord:
             score += 20
             buckets.append(bucket.replace("_", " "))
     if buckets:
-        signals.append(f"keywords in the repository or search topics: {', '.join(buckets)}")
+        signals.append(f"keywords in the repository: {', '.join(buckets)}")
 
     if 5 <= record.stars <= 2000:
         score += 18

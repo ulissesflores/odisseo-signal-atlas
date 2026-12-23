@@ -52,7 +52,7 @@ def test_a_repository_without_signals_says_so() -> None:
 def test_orchestration_words_count_as_agent_keywords(word: str) -> None:
     repo = rank_repo(_record("acme/x", stars=0, description=f"A {word} tool"), set())
 
-    assert "keywords in the repository or search topics: agents" in repo.rationale
+    assert "keywords in the repository: agents" in repo.rationale
 
 
 def test_exclusion_ignores_letter_case() -> None:

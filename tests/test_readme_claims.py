@@ -26,11 +26,18 @@ def test_every_query_requires_a_claude_or_mcp_term_and_a_github_link() -> None:
         assert all("Claude" in term or "MCP" in term for term in language.seed_terms)
     for query in build_queries(DEFAULT_LANGUAGES, lookback_days=1):
         seeds = " OR ".join(f'"{term}"' for term in query.language.seed_terms)
-        assert query.query.startswith(f'({seeds}) (github.com OR "github.com/")')
+        assert query.query.startswith(f'({seeds}) (github.com OR "github.com/") ("')
+
+
+def test_readme_names_the_languages_that_reuse_the_english_terms() -> None:
+    english = DEFAULT_LANGUAGES[0].seed_terms
+    same = [item.label for item in DEFAULT_LANGUAGES[1:] if item.seed_terms == english]
+
+    assert f"{', '.join(same[:-1])} and {same[-1]} use the English" in README
 
 
 def test_readme_states_the_search_limit() -> None:
-    assert f"The search covers the last {RECENT_SEARCH_DAYS} days" in README
+    assert f"The search goes back {RECENT_SEARCH_DAYS} days at most" in README
 
 
 def test_readme_score_table_matches_the_ranker() -> None:

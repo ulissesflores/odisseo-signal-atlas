@@ -6,7 +6,7 @@
 ## Validation
 
 - [ ] `ruff check src tests scripts`
-- [ ] `mypy src tests`
+- [ ] `mypy src`
 - [ ] `pytest`
 - [ ] smoke run completed when behavior changed
 

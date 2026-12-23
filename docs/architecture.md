@@ -3,7 +3,7 @@
 `Odisseo Signal Atlas` is a local-first tool with seven layers:
 
 1. Configuration loading and environment layering
-2. Query generation about Claude and MCP in multiple languages
+2. Query generation with Claude or MCP terms in multiple languages
 3. Time-sliced query planning and persistent query history
 4. Rate-limit-aware external discovery clients for X and GitHub
 5. Normalization, ranking, and report assembly
@@ -29,7 +29,6 @@
 ## Design constraints
 
 - local-first
-- public-repo quality
 - deterministic report format
 - explicit environment boundaries
 - no secrets in versioned files
